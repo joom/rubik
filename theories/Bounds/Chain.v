@@ -13,14 +13,6 @@ Import ListNotations.
 
     Nothing here knows where the tables came from. *)
 
-(** Comparing slot readings. *)
-Definition corner_slot_eqb (x y : corner_slot) : bool :=
-  if corner_slot_eq_dec x y then true else false.
-
-(** And the same for an edge slot reading. *)
-Definition edge_slot_eqb (x y : edge_slot) : bool :=
-  if edge_slot_eq_dec x y then true else false.
-
 (** A test that says yes really is an equality, which is what lets a table
     lookup stand in for the reading it answered. *)
 Lemma corner_slot_eqb_true x y : corner_slot_eqb x y = true -> x = y.

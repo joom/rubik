@@ -7,8 +7,7 @@
 
 From Corelib Require Import PrimString.
 From Stdlib Require Import Arith List Reals.
-From Crane Require Import Mapping.Std Mapping.NatIntStd
-  Mapping.ZInt Mapping.Real Monads.ITree.
+From Crane Require Import Mapping.Std Mapping.NatInt Mapping.Real Monads.ITree.
 From Rubik Require Import Cube.BasicRubik Viewer Native.Bindings.Raylib
   Native.Bindings.Job Native.Bindings.Proc.
 Import ListNotations ITreeNotations.

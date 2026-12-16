@@ -12,20 +12,21 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace {
 
-std::vector<std::uint64_t> codes(const List::list<move> &p) {
+// The move codes of a generated list. The list type is deduced: how Crane
+// names it depends on what else is extracted.
+template <class List> std::vector<std::uint64_t> codes(const List &p) {
+  using Cons = typename List::Cons;
   std::vector<std::uint64_t> out;
-  const List::list<move> *cur = &p;
-  List::list<move> hold;
-  while (std::holds_alternative<List::list<move>::Cons>(cur->v())) {
-    const auto &cons = std::get<List::list<move>::Cons>(cur->v());
-    out.push_back(Viewer::move_code(cons.a));
-    if (!cons.l) break;
-    hold = *cons.l;
-    cur = &hold;
+  const List *cur = &p;
+  while (const auto *cons = std::get_if<Cons>(&cur->v())) {
+    out.push_back(Viewer::move_code(cons->a));
+    if (!cons->l) break;
+    cur = &*cons->l;
   }
   return out;
 }
@@ -33,8 +34,8 @@ std::vector<std::uint64_t> codes(const List::list<move> &p) {
 } // namespace
 
 int main() {
-  const auto t1 = Phase1::build_tables1(std::monostate{});
-  const auto t2 = Phase2::build_tables2(std::monostate{});
+  const auto t1 = Phase1::build_tables1();
+  const auto t2 = Phase2::build_tables2();
   std::string line;
   while (std::getline(std::cin, line)) {
     if (line.empty()) continue;

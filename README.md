@@ -11,9 +11,9 @@ given, and on a cube a real scramble can produce it always returns one. The
 solver follows Kociemba's two-phase method, so its answers are short but not
 always shortest, and it solves arbitrary scrambles in seconds.
 
-The proofs build with **Rocq 9.0.0** and the standard library. The native
-viewer additionally needs ExtLib, ITree, Paco and the vendored Crane
-submodule. Initialize it before building:
+The proofs build with **Rocq 9.0** or later and the standard library. The
+native viewer needs **Rocq 9.3**, with ExtLib, ITree, Paco and the vendored
+Crane submodule, and Clang 22 or later. Initialize it before building:
 
 ```sh
 git submodule update --init --recursive
@@ -122,8 +122,8 @@ What that diagram does not cover is everything past the kernel. Extraction,
 the C++ toolchain and the hand-written bindings are all outside the proofs,
 so the proofs can be green while the program this repository ships is broken.
 The two workflows split along exactly that line:
-[proofs.yml](.github/workflows/proofs.yml) compiles the proofs on Rocq 9.0,
-rechecks them with `rocqchk` and tests the generated tables for staleness;
+[proofs.yml](.github/workflows/proofs.yml) compiles the proofs on Rocq 9.0
+and 9.3, rechecks them with `rocqchk` and tests the generated tables for staleness;
 [native.yml](.github/workflows/native.yml) extracts the viewer, builds it, and
 makes the extracted solver answer scrambles it has never seen,
 multiplying every answer back out against the Python cube model. Run that last
@@ -394,8 +394,12 @@ git clone --recurse-submodules https://github.com/joom/rubik.git
 git submodule update --init --recursive # if you already cloned without them
 ```
 
-You need Rocq with `dune`, a C++23 compiler, and CMake 3.24. raylib is fetched
-and built automatically when it is not already installed.
+You need Rocq 9.3 with `dune`, Clang 22 or later (the generated code is C++26),
+and CMake 3.24. Apple's clang is too old; on macOS, `brew install llvm`, which
+CMake looks for in `/opt/homebrew/opt/llvm` (set `HB_LLVM` if yours is
+elsewhere). On Linux, choose the compiler with `CXX=clang++-22`. If you
+configured `build/native` with another compiler, delete it first. raylib is
+fetched and built automatically when it is not already installed.
 
 ```sh
 opam exec -- make extract
@@ -434,8 +438,8 @@ stops at the first depth that works; the limits only decide when the worker
 abandons a cube it cannot solve.
 
 On ten random 25-move scrambles the answers ran from 19 to 25 moves, with a
-median of 22, and arrived in a second or two; a cube whose first phase runs
-deep took half a minute. The worker uses a copied snapshot,
+median of 22. On thirty others a solve, tables included, took about four
+seconds at the median and eleven at worst, on a busy laptop. The worker uses a copied snapshot,
 so the view keeps orbiting while it searches. `Enter` cancels a running search;
 its result is discarded before it can reach the screen. Cancelling and quitting
 abandon the worker rather than waiting for it.

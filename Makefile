@@ -16,15 +16,19 @@ all:
 
 # Extract the viewer to C++ and publish it where CMake expects to find it.
 # The C++ files are a side effect of compiling Extract.v rather than declared
-# targets, so that compilation has to run instead of being restored from cache.
+# targets, so dune neither restores them from its cache nor notices when they
+# are gone. The cache is off for that reason, and if they are missing while
+# Extract.vo counts as built, dune's record of what it built is dropped.
 # Crane writes them into a directory named after the theory, Rubik.Native, so
 # the capital N is not a typo: on a case-sensitive filesystem that is not the
 # same place as dune's own lowercase native/.
 EXTRACTED := $(BUILD)/Native
+EXTRACT := $(DUNE) build --cache=disabled native/Extract.vo
 
 extract:
-	rm -f $(BUILD)/native/Extract.vo
-	$(DUNE) build --cache=disabled native/Extract.vo
+	$(EXTRACT)
+	@test -f $(EXTRACTED)/rubik.cpp -a -f $(EXTRACTED)/rubik.h || \
+	  { rm -f _build/.db; $(EXTRACT); }
 	@mkdir -p $(GENERATED)
 	cp $(EXTRACTED)/rubik.h $(EXTRACTED)/rubik.cpp $(GENERATED)/
 
@@ -71,7 +75,7 @@ EMXX ?= em++
 RAYLIB_SRC ?= build/native/_deps/raylib-src/src
 WEB_OBJ := _build/web
 WEB_INC := -I$(GENERATED) -Inative -Inative/Bindings -Icrane/theories/cpp -I$(RAYLIB_SRC)
-WEB_FLAGS := -std=c++23 -fbracket-depth=1024 -Os -sUSE_GLFW=3
+WEB_FLAGS := -std=c++26 -fbracket-depth=1024 -Os -sUSE_GLFW=3
 WEB_LINK := -sUSE_GLFW=3 -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=0 \
   -sSTACK_SIZE=4MB -sINITIAL_MEMORY=256MB \
   --preload-file assets/fonts@assets/fonts

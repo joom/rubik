@@ -28,26 +28,52 @@ Definition estimate1 (T : tables1) (c : cube) : nat :=
     (Nat.max (table_get (t_flip T) (flip_index c))
        (table_get (t_slice T) (slice_index c))).
 
-(** A decidable test for membership in the subgroup. *)
+(** Whether a corner sits square in its slot, *)
+Definition untwisted (x : corner_slot) : bool :=
+  match snd x with T0 => true | _ => false end.
+(** and whether an edge does. *)
+Definition unflipped (y : edge_slot) : bool :=
+  match snd y with F0 => true | F1 => false end.
+
+(** A decidable test for membership in the subgroup, read straight off the
+    slots. Going via [twists], [flips] and [slice_mask] would allocate those
+    lists at every node of the search. *)
 Definition in_subgroupb (c : cube) : bool :=
-  andb (twist_goal (twists c))
-    (andb (flip_goal (flips c)) (slice_goal (slice_mask c))).
+  (untwisted (xURF c) && untwisted (xUFL c) &&
+   untwisted (xULB c) && untwisted (xUBR c) &&
+   untwisted (xDFR c) && untwisted (xDLF c) &&
+   untwisted (xDBL c) && untwisted (xDRB c) &&
+   unflipped (yUR c) && unflipped (yUF c) &&
+   unflipped (yUL c) && unflipped (yUB c) &&
+   unflipped (yDR c) && unflipped (yDF c) &&
+   unflipped (yDL c) && unflipped (yDB c) &&
+   unflipped (yFR c) && unflipped (yFL c) &&
+   unflipped (yBL c) && unflipped (yBR c) &&
+   negb (is_slice (fst (yUR c))) && negb (is_slice (fst (yUF c))) &&
+   negb (is_slice (fst (yUL c))) && negb (is_slice (fst (yUB c))) &&
+   negb (is_slice (fst (yDR c))) && negb (is_slice (fst (yDF c))) &&
+   negb (is_slice (fst (yDL c))) && negb (is_slice (fst (yDB c))) &&
+   is_slice (fst (yFR c)) && is_slice (fst (yFL c)) &&
+   is_slice (fst (yBL c)) && is_slice (fst (yBR c)))%bool.
 
 (** The test decides exactly the subgroup condition. *)
 Lemma in_subgroupb_spec c : in_subgroupb c = true <-> in_subgroup c.
 Proof.
-  unfold in_subgroupb, in_subgroup, oriented, sliced, twist_goal, flip_goal, slice_goal.
-  split.
-  - intro H; apply Bool.andb_true_iff in H as [Ht H];
-      apply Bool.andb_true_iff in H as [Hf Hs].
-    destruct (list_eq_dec twist_eq_dec _ _); [| discriminate].
-    destruct (list_eq_dec flip_eq_dec _ _); [| discriminate].
-    destruct (list_eq_dec Bool.bool_dec _ _); [| discriminate].
-    repeat split; assumption.
-  - intros [[Ht Hf] Hs]; rewrite Ht, Hf, Hs.
-    destruct (list_eq_dec twist_eq_dec _ _); [| contradiction].
-    destruct (list_eq_dec flip_eq_dec _ _); [| contradiction].
-    destruct (list_eq_dec Bool.bool_dec _ _); [| contradiction].
+  unfold in_subgroupb, in_subgroup, oriented, sliced, untwisted, unflipped.
+  destruct_cube c; unfold twists, flips, slice_mask, edge_pieces, slice_home;
+    cbn [corner_slots edge_slots map repeat fst snd
+         xURF xUFL xULB xUBR xDFR xDLF xDBL xDRB
+         yUR yUF yUL yUB yDR yDF yDL yDB yFR yFL yBL yBR]; split.
+  - intro H; repeat (apply Bool.andb_true_iff in H as [H ?]).
+    repeat match goal with
+           | E : negb _ = true |- _ => apply Bool.negb_true_iff in E
+           | E : (match ?t with _ => _ end) = true |- _ =>
+               is_var t; destruct t; try discriminate E; clear E
+           end.
+    repeat split; congruence.
+  - intros [[Ht Hf] Hs]; injection Ht as ?; injection Hf as ?;
+      injection Hs as ?; subst.
+    repeat match goal with E : is_slice _ = _ |- _ => rewrite E; clear E end.
     reflexivity.
 Qed.
 

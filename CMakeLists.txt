@@ -1,7 +1,24 @@
 cmake_minimum_required(VERSION 3.24)
+
+# The generated code is C++26, which needs Clang 22 or higher. Apple's clang is
+# not there yet, so on macOS use Homebrew LLVM with its own libc++. Choosing a
+# compiler with CXX or -DCMAKE_CXX_COMPILER overrides this.
+set(HB_LLVM /opt/homebrew/opt/llvm CACHE PATH "Homebrew LLVM, used on macOS")
+if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_CXX_COMPILER AND NOT DEFINED ENV{CXX}
+   AND EXISTS "${HB_LLVM}/bin/clang++")
+  set(CMAKE_CXX_COMPILER "${HB_LLVM}/bin/clang++")
+  set(RUBIK_HB_LIBCXX ON CACHE INTERNAL "Link Homebrew LLVM's libc++")
+endif()
+
 project(Rubik LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 23)
+if(RUBIK_HB_LIBCXX)
+  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-nostdinc++;-isystem${HB_LLVM}/include/c++/v1>")
+  add_link_options(-nostdlib++ "-L${HB_LLVM}/lib/c++" "-Wl,-rpath,${HB_LLVM}/lib/c++")
+  link_libraries(c++ c++abi)
+endif()
+
+set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 

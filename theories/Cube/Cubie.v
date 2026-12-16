@@ -79,7 +79,7 @@ Qed.
 
 (** Comparing one slot. Deciding equality field by field on the whole record
     would work but produces a term extraction cannot digest, so the comparison
-    goes through the slot lists instead. *)
+    of two cubes is written out slot by slot instead. *)
 Definition corner_slot_eq_dec (x y : corner_slot) : {x = y} + {x <> y}.
 Proof. decide equality; decide equality. Defined.
 
@@ -87,24 +87,45 @@ Proof. decide equality; decide equality. Defined.
 Definition edge_slot_eq_dec (x y : edge_slot) : {x = y} + {x <> y}.
 Proof. decide equality; decide equality. Defined.
 
-(** Comparing two cubes, slot by slot. *)
+(** Both as booleans. *)
+Definition corner_slot_eqb (x y : corner_slot) : bool :=
+  if corner_slot_eq_dec x y then true else false.
+(** The same for an edge slot. *)
+Definition edge_slot_eqb (x y : edge_slot) : bool :=
+  if edge_slot_eq_dec x y then true else false.
+
+(** Comparing two cubes, slot by slot. The second phase asks this at every
+    node of its search; going via [corner_slots] and [edge_slots] would
+    allocate four lists each time. *)
 Definition cube_eqb (x y : cube) : bool :=
-  andb (if list_eq_dec corner_slot_eq_dec (corner_slots x) (corner_slots y)
-        then true else false)
-       (if list_eq_dec edge_slot_eq_dec (edge_slots x) (edge_slots y)
-        then true else false).
+  (corner_slot_eqb (xURF x) (xURF y) && corner_slot_eqb (xUFL x) (xUFL y) &&
+   corner_slot_eqb (xULB x) (xULB y) && corner_slot_eqb (xUBR x) (xUBR y) &&
+   corner_slot_eqb (xDFR x) (xDFR y) && corner_slot_eqb (xDLF x) (xDLF y) &&
+   corner_slot_eqb (xDBL x) (xDBL y) && corner_slot_eqb (xDRB x) (xDRB y) &&
+   edge_slot_eqb (yUR x) (yUR y) && edge_slot_eqb (yUF x) (yUF y) &&
+   edge_slot_eqb (yUL x) (yUL y) && edge_slot_eqb (yUB x) (yUB y) &&
+   edge_slot_eqb (yDR x) (yDR y) && edge_slot_eqb (yDF x) (yDF y) &&
+   edge_slot_eqb (yDL x) (yDL y) && edge_slot_eqb (yDB x) (yDB y) &&
+   edge_slot_eqb (yFR x) (yFR y) && edge_slot_eqb (yFL x) (yFL y) &&
+   edge_slot_eqb (yBL x) (yBL y) && edge_slot_eqb (yBR x) (yBR y))%bool.
 
 (** The comparison decides equality exactly. *)
 Lemma cube_eqb_spec x y : cube_eqb x y = true <-> x = y.
 Proof.
-  unfold cube_eqb; split.
-  - intro H; apply Bool.andb_true_iff in H as [H1 H2].
-    destruct (list_eq_dec corner_slot_eq_dec _ _) as [Hc |]; [| discriminate].
-    destruct (list_eq_dec edge_slot_eq_dec _ _) as [He |]; [| discriminate].
-    apply slots_determine; assumption.
+  unfold cube_eqb, corner_slot_eqb, edge_slot_eqb; split.
+  - intro H; repeat (apply Bool.andb_true_iff in H as [H ?]).
+    repeat match goal with
+           | E : (if ?d then true else false) = true |- _ =>
+               destruct d; [clear E | discriminate E]
+           end.
+    apply slots_determine; unfold corner_slots, edge_slots; congruence.
   - intros ->.
-    destruct (list_eq_dec corner_slot_eq_dec _ _); [| contradiction].
-    destruct (list_eq_dec edge_slot_eq_dec _ _); [| contradiction]; reflexivity.
+    repeat match goal with
+           | |- context [corner_slot_eq_dec ?a ?a] =>
+               destruct (corner_slot_eq_dec a a); [| contradiction]
+           | |- context [edge_slot_eq_dec ?a ?a] =>
+               destruct (edge_slot_eq_dec a a); [| contradiction]
+           end; reflexivity.
 Qed.
 
 (** * Moves and sequences *)

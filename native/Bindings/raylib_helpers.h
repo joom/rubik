@@ -140,13 +140,13 @@ inline rl_font rl_load_font(const std::string &path, std::uint64_t size) {
   return font;
 }
 
-inline void rl_unload_font(rl_font font) {
+inline void rl_unload_font(const rl_font &font) {
   // LoadFontEx falls back to raylib's default atlas when a file is missing.
   if (IsFontValid(font) && font.texture.id != GetFontDefault().texture.id)
     UnloadFont(font);
 }
 
-inline void rl_text(rl_font font, const std::string &s, Real x, Real y,
+inline void rl_text(const rl_font &font, const std::string &s, Real x, Real y,
                     std::uint64_t size, Real spacing,
                     std::uint64_t r, std::uint64_t g, std::uint64_t b,
                     std::uint64_t a) {
@@ -155,7 +155,7 @@ inline void rl_text(rl_font font, const std::string &s, Real x, Real y,
              rl_detail::color(r, g, b, a));
 }
 
-inline std::uint64_t rl_text_width(rl_font font, const std::string &s,
+inline std::uint64_t rl_text_width(const rl_font &font, const std::string &s,
                                    std::uint64_t size, Real spacing) {
   return static_cast<std::uint64_t>(std::ceil(
       MeasureTextEx(font, s.c_str(), static_cast<float>(size), rl_detail::f(spacing)).x));
@@ -203,15 +203,15 @@ inline rl_texture rl_load_target(std::uint64_t w, std::uint64_t h) {
   return target;
 }
 
-inline void rl_unload_target(rl_texture t) {
+inline void rl_unload_target(const rl_texture &t) {
   if (t.id) UnloadRenderTexture(t);
 }
 
-inline void rl_begin_target(rl_texture t) { BeginTextureMode(t); }
+inline void rl_begin_target(const rl_texture &t) { BeginTextureMode(t); }
 inline void rl_end_target() { EndTextureMode(); }
 
 // raylib render targets are stored bottom-up, so the source height is negated.
-inline void rl_draw_target(rl_texture t, Real x, Real y) {
+inline void rl_draw_target(const rl_texture &t, Real x, Real y) {
   using rl_detail::f;
   const Rectangle source{0, 0, static_cast<float>(t.texture.width),
                          -static_cast<float>(t.texture.height)};
