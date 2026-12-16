@@ -8,7 +8,7 @@ GENERATED := native/generated
 MODULES := Cube.Sticker Cube.TurnTables Cube.BasicRubik Cube.Geometry Cube.CubieDefs Cube.CubieTables Cube.Cubie Cube.Group Cube.Parity Cube.ParityTables Cube.Subgroup Cube.Invariant Bounds.Chain Bounds.ChainTables Bounds.Domino Bounds.DominoTables Bounds.Solvable Search.Prune Search.Admissible Search.Tables Search.Phase1 Search.Phase2 Search.Solve Viewer Audit
 
 .DEFAULT_GOAL := all
-.PHONY: all extract check check-generated check-chain check-solver tests html install clean web
+.PHONY: all extract extract-web check check-generated check-chain check-solver tests html install clean web
 
 # Build and audit the proofs. Needs no C++ toolchain and no Crane.
 all:
@@ -22,15 +22,30 @@ all:
 # Crane writes them into a directory named after the theory, Rubik.Native, so
 # the capital N is not a typo: on a case-sensitive filesystem that is not the
 # same place as dune's own lowercase native/.
+#
+# The desktop program has its tables baked in, which takes a clang++ that can
+# build C++26. Apple's cannot, so Homebrew's goes first on the path if present.
 EXTRACTED := $(BUILD)/Native
-EXTRACT := $(DUNE) build --cache=disabled native/Extract.vo
+HB_LLVM ?= /opt/homebrew/opt/llvm
+ifneq ($(wildcard $(HB_LLVM)/bin/clang++),)
+  export PATH := $(HB_LLVM)/bin:$(PATH)
+endif
+
+# $(call extract,Rocq file,C++ name)
+define extract
+	$(DUNE) build --cache=disabled native/$(1).vo
+	@test -f $(EXTRACTED)/$(2).cpp -a -f $(EXTRACTED)/$(2).h || \
+	  { rm -f _build/.db; $(DUNE) build --cache=disabled native/$(1).vo; }
+	@mkdir -p $(GENERATED)
+	cp $(EXTRACTED)/$(2).h $(EXTRACTED)/$(2).cpp $(GENERATED)/
+endef
 
 extract:
-	$(EXTRACT)
-	@test -f $(EXTRACTED)/rubik.cpp -a -f $(EXTRACTED)/rubik.h || \
-	  { rm -f _build/.db; $(EXTRACT); }
-	@mkdir -p $(GENERATED)
-	cp $(EXTRACTED)/rubik.h $(EXTRACTED)/rubik.cpp $(GENERATED)/
+	$(call extract,Extract,rubik)
+
+# The same program for the browser, where the tables cannot be baked in.
+extract-web:
+	$(call extract,ExtractWeb,rubik_web)
 
 # The three fast generators: each rebuilds its file from scratch and compares.
 check-generated:
@@ -75,13 +90,13 @@ EMXX ?= em++
 RAYLIB_SRC ?= build/native/_deps/raylib-src/src
 WEB_OBJ := _build/web
 WEB_INC := -I$(GENERATED) -Inative -Inative/Bindings -Icrane/theories/cpp -I$(RAYLIB_SRC)
-WEB_FLAGS := -std=c++26 -fbracket-depth=1024 -Os -sUSE_GLFW=3
+WEB_FLAGS := -std=c++26 -fbracket-depth=1024 -O2 -sUSE_GLFW=3
 WEB_LINK := -sUSE_GLFW=3 -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=0 \
   -sSTACK_SIZE=4MB -sINITIAL_MEMORY=256MB \
   --preload-file assets/fonts@assets/fonts
 RAYLIB_UNITS := rcore rshapes rtextures rtext rmodels utils raudio
 
-web: extract
+web: extract-web
 	@test -d $(RAYLIB_SRC) || \
 	  (echo "error: raylib sources not at $(RAYLIB_SRC)"; \
 	   echo "Run: cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release"; \
@@ -94,10 +109,10 @@ web: extract
 	done
 	emar rcs $(WEB_OBJ)/libraylib.a $(WEB_OBJ)/raylib/*.o
 	$(EMXX) $(WEB_FLAGS) $(WEB_INC) -Dmain=rubik_generated_main \
-	  -c $(GENERATED)/rubik.cpp -o $(WEB_OBJ)/rubik.o
+	  -c $(GENERATED)/rubik_web.cpp -o $(WEB_OBJ)/rubik.o
 	$(EMXX) $(WEB_FLAGS) $(WEB_INC) -c web/web_main.cpp -o $(WEB_OBJ)/web_main.o
 	$(EMXX) $(WEB_OBJ)/rubik.o $(WEB_OBJ)/web_main.o $(WEB_OBJ)/libraylib.a \
-	  $(WEB_LINK) -Os -o docs/rubik.js
+	  $(WEB_LINK) -O2 -o docs/rubik.js
 
 # dune's tree holds the WebAssembly objects too. The CMake tree under build/
 # is yours to remove.

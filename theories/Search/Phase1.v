@@ -28,6 +28,21 @@ Definition estimate1 (T : tables1) (c : cube) : nat :=
     (Nat.max (table_get (t_flip T) (flip_index c))
        (table_get (t_slice T) (slice_index c))).
 
+(** Whether the estimate is within the remaining depth, which is all the search
+    asks of it. Testing one table at a time stops at the first that objects.
+    The edge flips go first: they rule out four nodes in five by themselves. *)
+Definition within1 (T : tables1) (c : cube) (d : nat) : bool :=
+  (Nat.leb (table_get (t_flip T) (flip_index c)) d &&
+   Nat.leb (table_get (t_slice T) (slice_index c)) d &&
+   Nat.leb (table_get (t_twist T) (twist_index c)) d)%bool.
+
+(** It is the same question. *)
+Lemma within1_spec T c d : within1 T c d = Nat.leb (estimate1 T c) d.
+Proof.
+  apply Bool.eq_iff_eq_true; unfold within1, estimate1.
+  rewrite !Bool.andb_true_iff, !Nat.leb_le, !Nat.max_lub_iff; tauto.
+Qed.
+
 (** Whether a corner sits square in its slot, *)
 Definition untwisted (x : corner_slot) : bool :=
   match snd x with T0 => true | _ => false end.
@@ -86,8 +101,8 @@ Fixpoint search1 (T : tables1) (d : nat) (prev : option move) (c : cube)
     match d with
     | 0 => None
     | S d' =>
-        if Nat.leb (estimate1 T c) d then
-          choose_move (fun m => search1 T d' (Some m) (turn_cube m c)) (allowed_moves prev)
+        if within1 T c d then
+          choose_move (fun m => search1 T d' (Some m) (quick_turn m c)) (allowed_moves prev)
         else None
     end.
 
@@ -102,8 +117,9 @@ Proof.
   - discriminate.
   - intro H; inversion H; subst; simpl;
       split; [apply in_subgroupb_spec; auto | auto with arith].
-  - destruct (Nat.leb (estimate1 T c) (S d)); [| discriminate].
+  - destruct (within1 T c (S d)); [| discriminate].
     intro H; destruct (choose_move_sound _ _ _ H) as [m [q [Hin [Hr ->]]]].
+    rewrite quick_turn_eq in Hr.
     destruct (IH _ _ _ Hr) as [Hrun Hlen]; simpl; split; [| lia].
     exact Hrun.
 Qed.
@@ -281,11 +297,11 @@ Proof.
          apply in_subgroupb_spec in H; congruence).
   - simpl in Hl; lia.
   - simpl in Hl; apply le_S_n in Hl; destruct Hc as [Ha Hc].
-    replace (Nat.leb (estimate1 T c) (S d)) with true;
+    rewrite within1_spec; replace (Nat.leb (estimate1 T c) (S d)) with true;
       [| symmetry; apply Nat.leb_le;
          apply Nat.le_trans with (length (m :: q)); [apply Hadm, H | simpl; lia]].
     destruct (IH (Some m) (turn_cube m c) q Hc H Hl) as [p Hp].
-    apply (choose_move_complete _ _ m p); [| exact Hp].
+    apply (choose_move_complete _ _ m p); [| rewrite quick_turn_eq; exact Hp].
     rewrite allowed_moves_filter; apply filter_In; split;
       [rewrite <- table_moves_all; apply table_moves_complete | exact Ha].
 Qed.

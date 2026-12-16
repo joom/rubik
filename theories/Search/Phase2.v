@@ -23,9 +23,66 @@ Definition estimate2 (T : tables2) (c : cube) : nat :=
     (Nat.max (table_get (t_udperm T) (udperm_index c))
        (table_get (t_sliceperm T) (sliceperm_index c))).
 
-(** The moves the second phase may still try after a given move. *)
+(** Whether the estimate is within the remaining depth, stopping at the first
+    table that objects. The slice comes first because its table is tiny. *)
+Definition within2 (T : tables2) (c : cube) (d : nat) : bool :=
+  (Nat.leb (table_get (t_sliceperm T) (sliceperm_index c)) d &&
+   Nat.leb (table_get (t_cornerperm T) (cornerperm_index c)) d &&
+   Nat.leb (table_get (t_udperm T) (udperm_index c)) d)%bool.
+
+(** It is the same question. *)
+Lemma within2_spec T c d : within2 T c d = Nat.leb (estimate2 T c) d.
+Proof.
+  apply Bool.eq_iff_eq_true; unfold within2, estimate2.
+  rewrite !Bool.andb_true_iff, !Nat.leb_le, !Nat.max_lub_iff; tauto.
+Qed.
+
+(** The moves the second phase may still try after a given move, written out
+    for the same reason as [allowed_moves]. First, after an up turn. *)
+Definition after_up2 : list move :=
+  [(Right, Half); (Front, Half); (Left, Half); (Back, Half)].
+
+(** After a right turn. *)
+Definition after_right2 : list move :=
+  [(Up, CW); (Up, Half); (Up, CCW); (Front, Half);
+   (Down, CW); (Down, Half); (Down, CCW); (Back, Half)].
+
+(** After a front turn. *)
+Definition after_front2 : list move :=
+  [(Up, CW); (Up, Half); (Up, CCW); (Right, Half);
+   (Down, CW); (Down, Half); (Down, CCW); (Left, Half)].
+
+(** After a down turn. *)
+Definition after_down2 : list move :=
+  [(Up, CW); (Up, Half); (Up, CCW); (Right, Half); (Front, Half);
+   (Left, Half); (Back, Half)].
+
+(** After a left turn. *)
+Definition after_left2 : list move :=
+  [(Up, CW); (Up, Half); (Up, CCW); (Right, Half); (Front, Half);
+   (Down, CW); (Down, Half); (Down, CCW); (Back, Half)].
+
+(** After a back turn. *)
+Definition after_back2 : list move :=
+  [(Up, CW); (Up, Half); (Up, CCW); (Right, Half); (Front, Half);
+   (Down, CW); (Down, Half); (Down, CCW); (Left, Half)].
+
+(** Pick the answer for the previous move's face. *)
 Definition allowed_moves2 (prev : option move) : list move :=
-  filter (allowed prev) phase2_moves.
+  match prev with
+  | None => phase2_moves
+  | Some (Up, _) => after_up2
+  | Some (Right, _) => after_right2
+  | Some (Front, _) => after_front2
+  | Some (Down, _) => after_down2
+  | Some (Left, _) => after_left2
+  | Some (Back, _) => after_back2
+  end.
+
+(** They are exactly the second phase's moves that pass the pruning test. *)
+Lemma allowed_moves2_filter prev :
+  allowed_moves2 prev = filter (allowed prev) phase2_moves.
+Proof. destruct prev as [[f t] |]; try destruct f; reflexivity. Qed.
 
 (** Take the first move that solves the cube within the remaining depth. *)
 Fixpoint search2 (T : tables2) (d : nat) (prev : option move) (c : cube)
@@ -35,8 +92,8 @@ Fixpoint search2 (T : tables2) (d : nat) (prev : option move) (c : cube)
     match d with
     | 0 => None
     | S d' =>
-        if Nat.leb (estimate2 T c) d then
-          choose_move (fun m => search2 T d' (Some m) (turn_cube m c)) (allowed_moves2 prev)
+        if within2 T c d then
+          choose_move (fun m => search2 T d' (Some m) (quick_turn m c)) (allowed_moves2 prev)
         else None
     end.
 
@@ -51,8 +108,9 @@ Proof.
   - discriminate.
   - intro H; inversion H; subst; simpl;
       split; [apply cube_eqb_spec; auto | auto with arith].
-  - destruct (Nat.leb (estimate2 T c) (S d)); [| discriminate].
+  - destruct (within2 T c (S d)); [| discriminate].
     intro H; destruct (choose_move_sound _ _ _ H) as [m [q [Hin [Hr ->]]]].
+    rewrite quick_turn_eq in Hr.
     destruct (IH _ _ _ Hr) as [Hrun Hlen]; simpl; split; [| lia].
     exact Hrun.
 Qed.
@@ -315,13 +373,13 @@ Proof.
   - simpl in Hl; lia.
   - simpl in Hl; apply le_S_n in Hl; destruct Hc as [Ha Hc].
     inversion Hf; subst.
-    replace (Nat.leb (estimate2 T c) (S d)) with true;
+    rewrite within2_spec; replace (Nat.leb (estimate2 T c) (S d)) with true;
       [| symmetry; apply Nat.leb_le;
          apply Nat.le_trans with (length (m :: q));
          [apply Hadm; auto | simpl; lia]].
     destruct (IH (Some m) (turn_cube m c) q Hc ltac:(auto) H Hl) as [p Hp].
-    apply (choose_move_complete _ _ m p); [| exact Hp].
-    unfold allowed_moves2; apply filter_In; split;
+    apply (choose_move_complete _ _ m p); [| rewrite quick_turn_eq; exact Hp].
+    rewrite allowed_moves2_filter; apply filter_In; split;
       [apply phase2_moves_complete; auto | exact Ha].
 Qed.
 

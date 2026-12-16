@@ -42,6 +42,8 @@ jobs:
             libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev \
             libxcursor-dev libxi-dev
           echo "CXX=clang++-22" >> "$GITHUB_ENV"
+          # Extraction bakes the pruning tables by running plain "clang++".
+          echo "/usr/lib/llvm-22/bin" >> "$GITHUB_PATH"
 
       - name: Set up OCaml
         uses: ocaml/setup-ocaml@v3

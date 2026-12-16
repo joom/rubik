@@ -196,6 +196,38 @@ def render_quarter():
     return "\n".join(lines + ["    end", "  end.", ""])
 
 
+def render_repeated(name, times):
+    """Render several clockwise turns of one face as a single slot table."""
+    def composed(face, slots, pos, names, modulus):
+        one = shifts(face, slots, pos, names)
+        out = {}
+        for dst in names:
+            src, total = dst, 0
+            for _ in range(times):
+                src, k = one[src]
+                total = (total + k) % modulus
+            out[dst] = (src, total)
+        return out
+
+    def slot(kind, k, var):
+        return f"(shift_{kind} {k} {var})" if k[1] != "0" else var
+
+    lines = [f"Definition {name} (f : face) (c : cube) : cube :=",
+             "  match c with",
+             "  | Cube " + " ".join(f"x{c}" for c in CORNERS),
+             "           " + " ".join(f"y{e}" for e in EDGES) + " =>",
+             "    match f with"]
+    for face in gm.FACES:
+        corner = composed(face, CORNER_SLOTS, CORNER_POS, CORNERS, 3)
+        edge = composed(face, EDGE_SLOTS, EDGE_POS, EDGES, 2)
+        cs = [slot("corner", f"T{k}", f"x{src}") for dst in CORNERS for src, k in [corner[dst]]]
+        es = [slot("edge", f"F{k}", f"y{src}") for dst in EDGES for src, k in [edge[dst]]]
+        lines.extend([f"    | {face} =>",
+                      "      Cube " + " ".join(cs),
+                      "           " + " ".join(es)])
+    return "\n".join(lines + ["    end", "  end.", ""])
+
+
 def generate():
     """Render every table the cubie model needs, as a whole file."""
     return HEADER + "\n".join([
@@ -213,6 +245,11 @@ def generate():
         render_paint(),
         "(** A clockwise turn moves cubies between slots and rotates them there. *)",
         render_quarter(),
+        "(** Two clockwise turns of a face at once, so that the search moves each\n"
+        "    piece once rather than twice. *)",
+        render_repeated("half_cube", 2),
+        "(** And three, which is one turn the other way. *)",
+        render_repeated("counter_cube", 3),
         "(** Which corner shows these three colors, and how far it is turned. A\n"
         "    color triple that belongs to no corner cannot arise from a cube, so\n"
         "    the default there is never read. *)",

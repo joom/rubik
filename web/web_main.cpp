@@ -5,7 +5,7 @@
 // the panel, the camera and the solver are all the extracted Rocq program; the
 // C++ here just hands it one frame at a time.
 
-#include "rubik.h"
+#include "rubik_web.h"
 
 #include <emscripten/emscripten.h>
 

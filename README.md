@@ -287,8 +287,10 @@ cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release   # fetches raylib once
 opam exec -- make web
 ```
 
-`make web` compiles raylib for the web from those fetched sources, builds the
-extracted program with its `main` renamed aside, and links it against
+`make web` extracts [native/ExtractWeb.v](native/ExtractWeb.v), which differs
+from the desktop's only in building its pruning tables when the page loads
+instead of carrying them. It compiles raylib for the web from those fetched
+sources, builds the extracted program with its `main` renamed aside, and links it against
 [web/web_main.cpp](web/web_main.cpp), which hands the extracted `step_frame`
 to `requestAnimationFrame` one frame at a time. It writes `docs/rubik.js`,
 `docs/rubik.wasm` and `docs/rubik.data`. The page that loads them,
@@ -409,7 +411,10 @@ cmake --build build/native -j8
 ```
 
 `make extract` runs `dune build native/Extract.vo` and copies the result into
-`native/generated/`. Crane is a **vendored dune directory**, so the plugin and
+`native/generated/`. Along the way it compiles and runs the six breadth-first
+searches and puts their tables in the program as data (`Crane Bake`), so it
+needs that same Clang as `clang++` on the path; on macOS the Makefile sees to
+it. Crane is a **vendored dune directory**, so the plugin and
 its theories are built in place from the submodule and nothing is ever
 installed over your opam switch. For the browser build see
 [Play it in a browser](#play-it-in-a-browser).
@@ -438,9 +443,9 @@ stops at the first depth that works; the limits only decide when the worker
 abandons a cube it cannot solve.
 
 On ten random 25-move scrambles the answers ran from 19 to 25 moves, with a
-median of 22. On thirty others a solve, tables included, took about four
-seconds at the median and eleven at worst, on a busy laptop. The worker uses a copied snapshot,
-so the view keeps orbiting while it searches. `Enter` cancels a running search;
+median of 22. On thirty others the desktop solver took under a second at the
+median and two and a half at worst, on a busy laptop. The worker uses a copied
+snapshot, so the view keeps orbiting while it searches. `Enter` cancels a running search;
 its result is discarded before it can reach the screen. Cancelling and quitting
 abandon the worker rather than waiting for it.
 

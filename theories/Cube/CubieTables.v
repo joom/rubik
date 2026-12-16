@@ -149,6 +149,61 @@ Definition quarter_cube (f : face) (c : cube) : cube :=
     end
   end.
 
+(** Two clockwise turns of a face at once, so that the search moves each
+    piece once rather than twice. *)
+Definition half_cube (f : face) (c : cube) : cube :=
+  match c with
+  | Cube xURF xUFL xULB xUBR xDFR xDLF xDBL xDRB
+           yUR yUF yUL yUB yDR yDF yDL yDB yFR yFL yBL yBR =>
+    match f with
+    | Up =>
+      Cube xULB xUBR xURF xUFL xDFR xDLF xDBL xDRB
+           yUL yUB yUR yUF yDR yDF yDL yDB yFR yFL yBL yBR
+    | Right =>
+      Cube xDRB xUFL xULB xDFR xUBR xDLF xDBL xURF
+           yDR yUF yUL yUB yUR yDF yDL yDB yBR yFL yBL yFR
+    | Front =>
+      Cube xDLF xDFR xULB xUBR xUFL xURF xDBL xDRB
+           yUR yDF yUL yUB yDR yUF yDL yDB yFL yFR yBL yBR
+    | Down =>
+      Cube xURF xUFL xULB xUBR xDBL xDRB xDFR xDLF
+           yUR yUF yUL yUB yDL yDB yDR yDF yFR yFL yBL yBR
+    | Left =>
+      Cube xURF xDBL xDLF xUBR xDFR xULB xUFL xDRB
+           yUR yUF yDL yUB yDR yDF yUL yDB yFR yBL yFL yBR
+    | Back =>
+      Cube xURF xUFL xDRB xDBL xDFR xDLF xUBR xULB
+           yUR yUF yUL yDB yDR yDF yDL yUB yFR yFL yBR yBL
+    end
+  end.
+
+(** And three, which is one turn the other way. *)
+Definition counter_cube (f : face) (c : cube) : cube :=
+  match c with
+  | Cube xURF xUFL xULB xUBR xDFR xDLF xDBL xDRB
+           yUR yUF yUL yUB yDR yDF yDL yDB yFR yFL yBL yBR =>
+    match f with
+    | Up =>
+      Cube xUFL xULB xUBR xURF xDFR xDLF xDBL xDRB
+           yUF yUL yUB yUR yDR yDF yDL yDB yFR yFL yBL yBR
+    | Right =>
+      Cube (shift_corner T2 xUBR) xUFL xULB (shift_corner T1 xDRB) (shift_corner T1 xURF) xDLF xDBL (shift_corner T2 xDFR)
+           yBR yUF yUL yUB yFR yDF yDL yDB yUR yFL yBL yDR
+    | Front =>
+      Cube (shift_corner T1 xDFR) (shift_corner T2 xURF) xULB xUBR (shift_corner T2 xDLF) (shift_corner T1 xUFL) xDBL xDRB
+           yUR (shift_edge F1 yFR) yUL yUB yDR (shift_edge F1 yFL) yDL yDB (shift_edge F1 yDF) (shift_edge F1 yUF) yBL yBR
+    | Down =>
+      Cube xURF xUFL xULB xUBR xDRB xDFR xDLF xDBL
+           yUR yUF yUL yUB yDB yDR yDF yDL yFR yFL yBL yBR
+    | Left =>
+      Cube xURF (shift_corner T1 xDLF) (shift_corner T2 xUFL) xUBR xDFR (shift_corner T2 xDBL) (shift_corner T1 xULB) xDRB
+           yUR yUF yFL yUB yDR yDF yBL yDB yFR yDL yUL yBR
+    | Back =>
+      Cube xURF xUFL (shift_corner T1 xDBL) (shift_corner T2 xULB) xDFR xDLF (shift_corner T2 xDRB) (shift_corner T1 xUBR)
+           yUR yUF yUL (shift_edge F1 yBL) yDR yDF yDL (shift_edge F1 yBR) yFR yFL (shift_edge F1 yDB) (shift_edge F1 yUB)
+    end
+  end.
+
 (** Which corner shows these three colors, and how far it is turned. A
     color triple that belongs to no corner cannot arise from a cube, so
     the default there is never read. *)

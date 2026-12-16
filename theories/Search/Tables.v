@@ -27,7 +27,7 @@ Import ListNotations.
     direction: a heuristic of zero prunes nothing but never prunes away a
     solution. *)
 
-Inductive trie : Type := Tip | Bin (v : option nat) (l r : trie).
+Inductive trie : Type := Tip | Leaf (d : nat) | Fork (l r : trie).
 
 (** A distance table. Reading it is the only thing the search does to decide
     whether a branch is worth entering. *)
@@ -38,22 +38,35 @@ Definition empty_table : table := Tip.
 
 (** Follow the index bit by bit, least significant first, one trie level per
     bit. Binary indices make this pattern matching rather than arithmetic, so
-    a lookup costs one step per bit both here and in the extracted program. *)
+    a lookup costs one step per bit both here and in the extracted program.
+    Distances sit only at the leaves, which is enough because every index of
+    one coordinate has the same number of bits. *)
 Fixpoint table_find (t : table) (i : positive) : option nat :=
   match t with
   | Tip => None
-  | Bin v l r =>
+  | Leaf d => Some d
+  | Fork l r =>
       match i with
-      | xH => v
+      | xH => None
       | xO j => table_find l j
       | xI j => table_find r j
       end
   end.
 
 (** How far this index still has to go. An index the builder never wrote
-    reads as zero, which prunes nothing. *)
-Definition table_get (t : table) (i : positive) : nat :=
-  match table_find t i with Some d => d | None => 0 end.
+    reads as zero, which prunes nothing. This is [table_find] with the default
+    put in at the leaves, so that the search makes no option to take apart. *)
+Fixpoint table_get (t : table) (i : positive) : nat :=
+  match t with
+  | Tip => 0
+  | Leaf d => d
+  | Fork l r =>
+      match i with
+      | xH => 0
+      | xO j => table_get l j
+      | xI j => table_get r j
+      end
+  end.
 
 (** Whether the builder has already recorded a distance here. *)
 Definition table_mem (t : table) (i : positive) : bool :=
@@ -61,14 +74,11 @@ Definition table_mem (t : table) (i : positive) : bool :=
 
 (** Recording a distance, growing the trie along the index's bits. *)
 Fixpoint table_set (t : table) (i : positive) (d : nat) : table :=
-  let '(v, l, r) := match t with
-                    | Tip => (@None nat, Tip, Tip)
-                    | Bin v l r => (v, l, r)
-                    end in
+  let '(l, r) := match t with Fork l r => (l, r) | _ => (Tip, Tip) end in
   match i with
-  | xH => Bin (Some d) l r
-  | xO j => Bin v (table_set l j d) r
-  | xI j => Bin v l (table_set r j d)
+  | xH => Leaf d
+  | xO j => Fork (table_set l j d) r
+  | xI j => Fork l (table_set r j d)
   end.
 
 (** An index is a tuple's entries laid end to end as bit fields, the head of
@@ -545,9 +555,11 @@ Proof.
   intros m l _ Hl; apply cornerperm_move_perm, Hl.
 Qed.
 
-(** Index a placement by reading the slots as a base-eight numeral. The key
-    space is larger than the 40320 placements that occur, which costs nothing:
-    the table is a radix tree and never stores an index it was not given. *)
+(** Index a placement by reading the slots as a base-eight numeral. The last
+    slot is left out, since it holds whichever corner the others do not. The key
+    space is still larger than the 40320 placements that occur, which costs
+    nothing: the table is a radix tree and never stores an index it was not
+    given. *)
 Definition corner_bits (x : corner) (k : positive) : positive :=
   match x with
   | URF => xO (xO (xO (k)))
@@ -561,7 +573,8 @@ Definition corner_bits (x : corner) (k : positive) : positive :=
   end.
 
 (** Three bits per corner: the placement read as a numeral. *)
-Definition cornerperm_key : list corner -> positive := digits corner_bits.
+Definition cornerperm_key (l : list corner) : positive :=
+  digits corner_bits (firstn 7 l).
 
 (** Distances to the corners being home, under the second phase's moves. *)
 Definition cornerperm_table : table :=
@@ -575,7 +588,7 @@ Definition cornerperm_estimate (l : list corner) : nat :=
 Definition cornerperm_index (c : cube) : positive :=
   corner_bits (fst (xURF c)) (corner_bits (fst (xUFL c)) (corner_bits (fst (xULB c))
     (corner_bits (fst (xUBR c)) (corner_bits (fst (xDFR c)) (corner_bits (fst (xDLF c))
-      (corner_bits (fst (xDBL c)) (corner_bits (fst (xDRB c)) xH))))))).
+      (corner_bits (fst (xDBL c)) xH)))))).
 
 (** And it agrees with the index of that cube's corners. *)
 Lemma cornerperm_index_key c : cornerperm_index c = cornerperm_key (corner_pieces c).
@@ -729,30 +742,31 @@ Proof.
   intros m l Hm Hl; apply sliceperm_move_perm; auto using phase2_moves_allowed.
 Qed.
 
-(** Four bits per edge. *)
-Definition edge_bits (x : edge) (k : positive) : positive :=
+(** Three bits per non-slice edge. The slice edges never occur here, so what
+    they read as does not matter. *)
+Definition ud_bits (x : edge) (k : positive) : positive :=
   match x with
-  | UR => xO (xO (xO (xO (k))))
-  | UF => xI (xO (xO (xO (k))))
-  | UL => xO (xI (xO (xO (k))))
-  | UB => xI (xI (xO (xO (k))))
-  | DR => xO (xO (xI (xO (k))))
-  | DF => xI (xO (xI (xO (k))))
-  | DL => xO (xI (xI (xO (k))))
-  | DB => xI (xI (xI (xO (k))))
-  | FR => xO (xO (xO (xI (k))))
-  | FL => xI (xO (xO (xI (k))))
-  | BL => xO (xI (xO (xI (k))))
-  | BR => xI (xI (xO (xI (k))))
+  | UR => xO (xO (xO (k)))
+  | UF => xI (xO (xO (k)))
+  | UL => xO (xI (xO (k)))
+  | UB => xI (xI (xO (k)))
+  | DR => xO (xO (xI (k)))
+  | DF => xI (xO (xI (k)))
+  | DL => xO (xI (xI (k)))
+  | _ => xI (xI (xI (k)))
   end.
 
-(** A tuple of edges read as a numeral. *)
-Definition edge_key : list edge -> positive := digits edge_bits.
+(** Two bits per slice edge, and again the other edges never occur. *)
+Definition slice_bits (x : edge) (k : positive) : positive :=
+  match x with
+  | FR => xO (xO (k)) | FL => xI (xO (k)) | BL => xO (xI (k)) | _ => xI (xI (k))
+  end.
 
-(** Indexing the non-slice placement. *)
-Definition udperm_key (l : list edge) : positive := edge_key l.
+(** Indexing the non-slice placement, without the last slot, which the others
+    determine. *)
+Definition udperm_key (l : list edge) : positive := digits ud_bits (firstn 7 l).
 (** And the slice placement. *)
-Definition sliceperm_key (l : list edge) : positive := edge_key l.
+Definition sliceperm_key (l : list edge) : positive := digits slice_bits (firstn 3 l).
 
 (** Distances to the non-slice edges being home. *)
 Definition udperm_table : table := build_table udperm_step udperm_key 30 [ud_edges].
@@ -762,14 +776,13 @@ Definition sliceperm_table : table :=
 
 (** The placement indices read straight off a cube's slots. *)
 Definition udperm_index (c : cube) : positive :=
-  edge_bits (fst (yUR c)) (edge_bits (fst (yUF c)) (edge_bits (fst (yUL c))
-    (edge_bits (fst (yUB c)) (edge_bits (fst (yDR c)) (edge_bits (fst (yDF c))
-      (edge_bits (fst (yDL c)) (edge_bits (fst (yDB c)) xH))))))).
+  ud_bits (fst (yUR c)) (ud_bits (fst (yUF c)) (ud_bits (fst (yUL c))
+    (ud_bits (fst (yUB c)) (ud_bits (fst (yDR c)) (ud_bits (fst (yDF c))
+      (ud_bits (fst (yDL c)) xH)))))).
 
 (** The slice placement index, likewise. *)
 Definition sliceperm_index (c : cube) : positive :=
-  edge_bits (fst (yFR c)) (edge_bits (fst (yFL c)) (edge_bits (fst (yBL c))
-    (edge_bits (fst (yBR c)) xH))).
+  slice_bits (fst (yFR c)) (slice_bits (fst (yFL c)) (slice_bits (fst (yBL c)) xH)).
 
 (** Both agree with the indices of the cube's own edge tuples. *)
 Lemma udperm_index_key c : udperm_index c = udperm_key (ud_pieces c).

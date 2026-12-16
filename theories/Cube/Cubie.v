@@ -150,6 +150,35 @@ Definition turn_cube (m : move) (c : cube) : cube :=
   | CCW => quarter_cube f (quarter_cube f (quarter_cube f c))
   end.
 
+(** The same move made in one step from the tables for repeated turns. The
+    proofs reason about [turn_cube]; the search, which turns a cube at every
+    node, runs this. *)
+Definition quick_turn (m : move) (c : cube) : cube :=
+  let (f, t) := m in
+  match t with
+  | CW => quarter_cube f c
+  | Half => half_cube f c
+  | CCW => counter_cube f c
+  end.
+
+(** Rotating a piece twice in its slot is rotating it once by the total. *)
+Lemma shift_corner_twice j k x :
+  shift_corner k (shift_corner j x) = shift_corner (twist_add j k) x.
+Proof. destruct x as [X t]; destruct j, k, t; reflexivity. Qed.
+
+(** The same for an edge. *)
+Lemma shift_edge_twice j k y :
+  shift_edge k (shift_edge j y) = shift_edge (flip_add j k) y.
+Proof. destruct y as [Y f]; destruct j, k, f; reflexivity. Qed.
+
+(** The two agree on every move and every cube. *)
+Lemma quick_turn_eq m c : quick_turn m c = turn_cube m c.
+Proof.
+  destruct m as [f t]; destruct t; [reflexivity | |]; destruct c; destruct f;
+    cbn [quick_turn turn_cube quarter_cube half_cube counter_cube];
+    rewrite ?shift_corner_twice, ?shift_edge_twice; reflexivity.
+Qed.
+
 (** The bridge extends from quarter turns to every legal move. *)
 Theorem paint_turn_cube m c : paint (turn_cube m c) = turn m (paint c).
 Proof.
