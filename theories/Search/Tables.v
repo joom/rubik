@@ -97,7 +97,7 @@ Fixpoint digits {A : Type} (bits : A -> positive -> positive) (l : list A)
     each index is first reached.  Nothing about this is proved: whatever it
     produces is handed to [consistentb] before it is trusted. *)
 
-Definition visit {A : Type} (key : A -> positive) (d : nat)
+Definition reach_one {A : Type} (key : A -> positive) (d : nat)
     (acc : table * list A) (y : A) : table * list A :=
   let (t, seen) := acc in
   if table_mem t (key y) then (t, seen) else (table_set t (key y) d, y :: seen).
@@ -116,7 +116,7 @@ Fixpoint sweep {A : Type} (step : A -> list A) (key : A -> positive)
              Collecting them all first with [flat_map] would append one large
              list to another at every step. *)
           let (t', next) :=
-            fold_left (fun acc x => fold_left (visit key (S d)) (step x) acc)
+            fold_left (fun acc x => fold_left (reach_one key (S d)) (step x) acc)
               frontier (t, []) in
           sweep step key k (S d) t' next
       end
